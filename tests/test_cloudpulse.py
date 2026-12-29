@@ -92,3 +92,26 @@ def test_download_preserves_multilingual_notes_after_reload(page):
     assert download.value.path().read_text(encoding="utf-8") == text
     page.fill("#notes", "")
     assert page.is_disabled("#downloadNotes")
+
+
+def test_rename_preserves_completion_order_and_persistence(page):
+    for name in ["Study", "Revise"]:
+        page.fill("#task", name)
+        page.click("#taskForm button")
+    page.locator(".task input").first.check()
+    rename = page.get_by_role("button", name="Rename Study")
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    rename.click()
+    for bad in ["  ", "a" * 121]:
+        page.once("dialog", lambda dialog, value=bad: dialog.accept(value))
+        rename.click()
+        assert "120" in page.inner_text("#taskMessage")
+        assert page.locator(".task span").first.inner_text() == "Study"
+    page.once("dialog", lambda dialog: dialog.accept("  Study DBMS  "))
+    rename.click()
+    assert page.inner_text("#taskMessage") == ""
+    assert page.get_by_role("button", name="Rename Study DBMS").is_visible()
+    page.reload()
+    assert page.locator(".task span").all_text_contents() == ["Study DBMS", "Revise"]
+    assert page.get_by_role("checkbox", name="Complete Study DBMS").is_checked()
+    assert page.inner_text("#completed") == "1/2"
