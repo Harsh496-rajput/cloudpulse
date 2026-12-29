@@ -78,3 +78,17 @@ def test_breaks_do_not_count_as_study_time(page):
     assert page.inner_text("#minutes") == "25"
     page.reload()
     assert page.inner_text("#minutes") == "25"
+
+
+def test_download_preserves_multilingual_notes_after_reload(page):
+    page.fill("#notes", "   ")
+    assert page.is_disabled("#downloadNotes")
+    text = "DBMS\nआज के सवाल\n  1. Joins"
+    page.fill("#notes", text)
+    page.reload()
+    with page.expect_download() as download:
+        page.click("#downloadNotes")
+    assert download.value.suggested_filename == "study-notes.txt"
+    assert download.value.path().read_text(encoding="utf-8") == text
+    page.fill("#notes", "")
+    assert page.is_disabled("#downloadNotes")
